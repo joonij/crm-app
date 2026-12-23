@@ -19,7 +19,8 @@ import {
   FileBox,
   LogOut,
   ExternalLink,
-  NotebookPen
+  NotebookPen,
+  Briefcase,
 } from "lucide-react";
 import { getSecureClientsData } from "@/app/actions/dashboard";
 import { calculateDDay, calculateSangryungDDay } from "@/app/dashboard/utils";
@@ -32,6 +33,7 @@ const navItems = [
   { label: "업무 일지", href: "/worklogs", icon: NotebookPen, allowedRanks: ["FC", "SM", "BM"] },
   { label: "청구 관리", href: "/claims", icon: FileBox, allowedRanks: ["ALL"] },
   { label: "알림 센터", href: "/notifications", icon: Bell, allowedRanks: ["FC", "SM", "BM"] },
+  { label: "영업 지원", href: "/sales-support", icon: Briefcase, allowedRanks: ["FC", "SM", "BM"] },
   { label: "사내 교육", href: "/training", icon: GraduationCap, allowedRanks: ["FC", "SM", "BM"] },
 ] as const;
 
