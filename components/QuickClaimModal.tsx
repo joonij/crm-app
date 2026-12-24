@@ -139,6 +139,7 @@ export default function QuickClaimModal({ isOpen, onClose, client, insurance }: 
 
   if (companyName.includes("ABL생명")) { supportsSavedAccount = false; }
   if (companyName.includes("DB생명")) { supportsSavedAccount = false; }
+  if (companyName.includes("KB라이프")) { supportsSavedAccount = false; }
   if (companyName.includes("라이나생명")) { supportsSavedAccount = false; }
   if (companyName.includes("미래에셋생명")) { supportsSavedAccount = false; }
   if (companyName.includes("삼성생명")) { supportsSavedAccount = false; }

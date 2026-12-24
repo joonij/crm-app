@@ -305,11 +305,6 @@ export default function ClaimManagementPage() {
     if (!error) setClaims(claims.map(c => c.id === id ? { ...c, status: updatedStatus } : c));
   };
 
-  const handleDownloadPDF = (url: string | null) => {
-    if (!url) return alert("저장된 PDF 파일이 만료되었거나 존재하지 않습니다.");
-    window.open(url, '_blank');
-  };
-
   const sortEngThenKor = (a: {company_name: string}, b: {company_name: string}) => {
     const aIsEng = /^[a-zA-Z]/.test(a.company_name);
     const bIsEng = /^[a-zA-Z]/.test(b.company_name);
@@ -519,19 +514,6 @@ export default function ClaimManagementPage() {
                     {claim.client_name} <span className="text-xs font-bold text-gray-400 font-normal border-l border-gray-200 pl-2">{claim.insurance_company}</span>
                   </h4>
                   <p className="text-sm font-medium text-gray-600 mt-1 truncate">{claim.reason}</p>
-                </div>
-                
-                {/* ⭐️ 하단 버튼 영역 */}
-                <div className="flex gap-2 shrink-0 border-t border-gray-100 md:border-0 pt-3 md:pt-0">
-                  <button onClick={() => handleDownloadPDF(claim.pdf_url)} className="cursor-pointer flex-1 md:flex-none flex items-center justify-center gap-1.5 text-xs font-bold bg-slate-100 text-slate-700 px-3.5 py-2.5 rounded-xl hover:bg-slate-200 transition-colors">
-                    <Download className="w-3.5 h-3.5" /> PDF 다운
-                  </button>
-                  {/* SM, BM, ADMIN 이면 공유/팩스재청구 버튼 안 보임 */}
-                  {!hideShare && (
-                    <button onClick={() => handleDownloadPDF(claim.pdf_url)} className="cursor-pointer flex-1 md:flex-none flex items-center justify-center gap-1.5 text-xs font-bold bg-blue-50 text-blue-700 px-3.5 py-2.5 rounded-xl hover:bg-blue-100 transition-colors">
-                      <RefreshCw className="w-3.5 h-3.5" /> 팩스 재청구
-                    </button>
-                  )}
                 </div>
               </div>
             );

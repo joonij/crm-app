@@ -13,6 +13,7 @@ const supabase = createClient(
 
 import { fillLifeAblHealth } from "./handlers/LifeAblHealth";
 import { fillLifeDbHealth } from "./handlers/LifeDbHealth";
+import { fillLifeKbHealth } from "./handlers/LifeKbHealth";
 import { fillLifeLinaHealth } from "./handlers/LifeLinaHealth";
 import { fillLifeMiraeAssetHealth } from "./handlers/LifeMiraeAssetHealth";
 import { fillLifeSamsungHealth } from "./handlers/LifeSamsungHealth";
@@ -82,6 +83,10 @@ export async function POST(req: NextRequest) {
     if (claimData.insuranceCompany.includes("DB생명")) {
       fileName = "lifedb_health.pdf";
       fillFunction = fillLifeDbHealth;
+    } 
+    if (claimData.insuranceCompany.includes("KB라이프")) {
+      fileName = "lifekb_health.pdf";
+      fillFunction = fillLifeKbHealth;
     } 
     if (claimData.insuranceCompany.includes("라이나생명")) {
       fileName = "lifelina_health.pdf";
@@ -214,37 +219,22 @@ export async function POST(req: NextRequest) {
     // 7. 최종 저장 (바이트 추출)
     const pdfBytesOut = await pdfDoc.save();
 
-    // 8. Supabase 저장 로직
+    // 8. Supabase 저장 로직 (Storage 업로드 제외, DB 청구 이력만 기록)
     try {
       if (agentIdStr && clientNameStr) {
-        const randomStr = Math.random().toString(36).substring(2, 8);
-        const storageFileName = `claim_${Date.now()}_${randomStr}.pdf`;
+        const { error: dbError } = await supabase.from("claims").insert({
+          agent_id: parseInt(agentIdStr, 10),
+          client_name: clientNameStr,
+          insurance_company: claimData.insuranceCompany,
+          reason: claimData.accidentDesc || "보험금 청구",
+          status: "pending",
+          pdf_url: null, // PDF 파일 미저장
+        });
 
-        const { error: uploadError } = await supabase.storage
-          .from('claims_pdf')
-          .upload(storageFileName, pdfBytesOut, {
-            contentType: 'application/pdf',
-            upsert: false
-          });
-
-        if (uploadError) {
-          console.error("❌ Supabase 스토리지 업로드 실패:", uploadError.message);
+        if (dbError) {
+          console.error("❌ Claims DB 기록 실패:", dbError.message);
         } else {
-          const { data: publicUrlData } = supabase.storage
-            .from('claims_pdf')
-            .getPublicUrl(storageFileName);
-          
-          const { error: dbError } = await supabase.from('claims').insert({
-            agent_id: parseInt(agentIdStr, 10),
-            client_name: clientNameStr,
-            insurance_company: claimData.insuranceCompany,
-            reason: claimData.accidentDesc || "보험금 청구",
-            status: 'pending',
-            pdf_url: publicUrlData.publicUrl
-          });
-
-          if (dbError) console.error("❌ Claims DB 기록 실패:", dbError.message);
-          else console.log("✅ Supabase PDF 스토리지 및 DB 청구 이력 자동 저장 완료!");
+          console.log("✅ Supabase DB 청구 이력 저장 완료 (Storage 미저장)");
         }
       } else {
         console.warn("⚠️ 프론트엔드에서 담당자 ID(agentId)가 오지 않아 DB 기록은 건너뜁니다.");
