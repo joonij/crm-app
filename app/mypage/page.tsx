@@ -13,6 +13,7 @@ type CompanyCredential = { code: string; password?: string };
 type AgentProfile = {
   id: number;
   name: string;
+  birth_date: string;
   identity: string; 
   phone: string;
   email: string;
@@ -61,7 +62,7 @@ export default function MyPage() {
   const [newCareerDesc, setNewCareerDesc] = useState("");
 
   const [form, setForm] = useState({
-    name: "", identity: "", phone: "", bio: "", office_address: "", fax: "", 
+    name: "", birth_date: "", identity: "", phone: "", bio: "", office_address: "", fax: "", 
   });
 
   // 팀원 전체 정보 수정 모달용 상태 관리
@@ -84,13 +85,13 @@ export default function MyPage() {
       
       if (user) {
         const { data: agentData } = await supabase
-          .from("agents")
-          .select(`
-            id, name, identity, phone, bio, office_address, fax, rank, agent_code, avatar_url, company_codes, agency_id, skills, careers,
-            agencies (corporation_name, branch_name, team_number)
-          `)
-          .eq("auth_id", user.id)
-          .single();
+        .from("agents")
+        .select(`
+          id, name, birth_date, identity, phone, bio, office_address, fax, rank, agent_code, avatar_url, company_codes, agency_id, skills, careers,
+          agencies (corporation_name, branch_name, team_number)
+        `)
+        .eq("auth_id", user.id)
+        .single();
 
         if (agentData) {
           const agency = Array.isArray(agentData.agencies) ? agentData.agencies[0] : agentData.agencies;
@@ -105,6 +106,7 @@ export default function MyPage() {
           setProfile({
             id: agentData.id,
             name: agentData.name || "",
+            birth_date: agentData.birth_date || "",
             identity: agentData.identity || "", 
             phone: agentData.phone || "",
             email: user.email || "",
@@ -124,7 +126,7 @@ export default function MyPage() {
           });
 
           setForm({
-            name: agentData.name || "", identity: agentData.identity || "", 
+            name: agentData.name || "", identity: agentData.identity || "",  birth_date: agentData.birth_date || "",
             phone: agentData.phone || "", bio: agentData.bio || "",
             office_address: agentData.office_address || "", fax: agentData.fax || "",
           });
@@ -155,7 +157,7 @@ export default function MyPage() {
     if (!profile) return;
     setIsSaving(true);
     const { error } = await supabase.from("agents").update({
-      name: form.name, identity: form.identity, phone: form.phone, bio: form.bio,
+      name: form.name, birth_date: form.birth_date, identity: form.identity, phone: form.phone, bio: form.bio,
       office_address: form.office_address, fax: form.fax,
       company_codes: companyCodes, skills: skills, careers: careers  
     }).eq("id", profile.id);
@@ -557,6 +559,10 @@ export default function MyPage() {
                   <input type="text" value={form.name} onChange={e => setForm({...form, name: e.target.value})} className={inputClass} />
                 </div>
                 <div>
+                  <label className="block text-xs font-bold text-gray-600 mb-1.5 ml-1">생년월일</label>
+                  <input type="text" value={form.birth_date} onChange={e => setForm({...form, birth_date: e.target.value})} placeholder="예: 900101" maxLength={10} className={inputClass} />
+                </div>
+                <div>
                   <label className="block text-xs font-bold text-gray-600 mb-1.5 ml-1">나만의 타이틀 (아이덴티티/별명)</label>
                   <input type="text" value={form.identity} onChange={e => setForm({...form, identity: e.target.value})} placeholder="예: 보험의 정석, 연금 마스터" className={inputClass} />
                 </div>
@@ -805,6 +811,10 @@ export default function MyPage() {
                     <div>
                       <label className="block text-xs font-bold text-gray-600 mb-1 ml-1">이름</label>
                       <input type="text" value={editingMember.name} onChange={e => setEditingMember({...editingMember, name: e.target.value})} className={inputClass} />
+                    </div>
+                    <div>
+                      <label className="block text-xs font-bold text-gray-600 mb-1 ml-1">생년월일</label>
+                      <input type="text" value={editingMember.birth_date || ''} onChange={e => setEditingMember({...editingMember, birth_date: e.target.value})} placeholder="예: 900101" maxLength={10} className={inputClass} />
                     </div>
                     <div>
                       <label className="block text-xs font-bold text-gray-600 mb-1 ml-1">나만의 타이틀</label>

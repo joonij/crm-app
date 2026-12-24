@@ -2,8 +2,9 @@
 
 import { useState, useEffect, useRef, useCallback } from "react";
 import { supabase } from "@/lib/supabase";
-import { Plus, Search, Clock, CheckCircle2, Download, AlertCircle, RefreshCw, FileBox, Loader2, ChevronDown, Users } from "lucide-react";
+import { Plus, Search, Clock, CheckCircle2, Download, AlertCircle, RefreshCw, FileBox, Loader2, ChevronDown, Users, FileText } from "lucide-react";
 import QuickClaimModal from "@/components/QuickClaimModal";
+import MedicalRecordModal from "@/components/MedicalRecordModal";
 
 type ClaimStatus = 'pending' | 'completed' | 'rejected';
 
@@ -118,6 +119,16 @@ export default function ClaimManagementPage() {
   const [isLoading, setIsLoading] = useState(true);
   const [searchTerm, setSearchTerm] = useState("");
   const [isModalOpen, setIsModalOpen] = useState(false);
+  const [isMedicalModalOpen, setIsMedicalModalOpen] = useState(false);
+  const [medicalModalClient, setMedicalModalClient] = useState<any>(null);
+
+  const handleOpenMedicalModal = () => {
+    const matchedClient = selectedClient
+      ? fcClients.find((c) => String(c.id) === String(selectedClient)) ?? null
+      : null;
+    setMedicalModalClient(matchedClient);
+    setIsMedicalModalOpen(true);
+  };
   const [displayCount, setDisplayCount] = useState(20);
   const [modalClient, setModalClient] = useState<any>(null);
   const [modalInsurance, setModalInsurance] = useState<any>(null);
@@ -463,6 +474,13 @@ export default function ClaimManagementPage() {
           >
             <Plus className="w-4 h-4" /> 새 청구서 작성
           </button>
+          <button
+            type="button"
+            onClick={handleOpenMedicalModal}
+            className="cursor-pointer bg-emerald-600 hover:bg-emerald-700 text-white px-4 py-2.5 rounded-xl text-sm font-bold flex items-center gap-1.5 transition-colors shadow-md shadow-emerald-200 shrink-0"
+          >
+            <FileText className="w-4 h-4" /> 동의서·위임장
+          </button>
         </div>
       </div>
 
@@ -526,6 +544,11 @@ export default function ClaimManagementPage() {
         onClose={() => setIsModalOpen(false)} 
         client={modalClient} 
         insurance={modalInsurance} 
+      />
+      <MedicalRecordModal
+        isOpen={isMedicalModalOpen}
+        onClose={() => setIsMedicalModalOpen(false)}
+        client={medicalModalClient}
       />
 
     </div>
