@@ -8,7 +8,6 @@ import {
   PRESETS,
   PortfolioAssets,
   PresetKey,
-  RatioSet,
   SectorKey,
   cloneAssets,
   fmtKrLong,
@@ -18,16 +17,66 @@ import Step1CurrentAssets from "./_components/Step1CurrentAssets";
 import Step2EducationAndQuiz from "./_components/Step2EducationAndQuiz";
 import Step3ProposalPlan from "./_components/Step3ProposalPlan";
 
+function calcTotals(data: PortfolioAssets) {
+  const lumpB = data.bank.reduce((a, x) => a + (Number(x.lump) || 0), 0);
+  const lumpS = data.sec.reduce((a, x) => a + (Number(x.lump) || 0), 0);
+  const lumpI = data.ins.reduce((a, x) => a + (Number(x.lump) || 0), 0);
+
+  const monB = data.bank.reduce((a, x) => a + (Number(x.monthly) || 0), 0);
+  const monS = data.sec.reduce((a, x) => a + (Number(x.monthly) || 0), 0);
+  const monI = data.ins.reduce((a, x) => a + (Number(x.monthly) || 0), 0);
+
+  return {
+    lumpB,
+    lumpS,
+    lumpI,
+    lumpTotal: lumpB + lumpS + lumpI,
+    monB,
+    monS,
+    monI,
+    monTotal: monB + monS + monI,
+  };
+}
+
+// 프리셋 비율(%)을 현재 총 목돈·월저축 금액으로 환산해 상품 리스트에 자동 배분
+function buildPresetAssets(
+  baseTotals: { lumpTotal: number; monTotal: number },
+  key: PresetKey
+): PortfolioAssets {
+  const p = PRESETS[key];
+  const next = cloneAssets(EMPTY_ASSETS);
+
+  const lumpB = Math.round((baseTotals.lumpTotal * p.lump[0]) / 100);
+  const lumpS = Math.round((baseTotals.lumpTotal * p.lump[1]) / 100);
+  const lumpI = Math.max(0, baseTotals.lumpTotal - lumpB - lumpS);
+
+  const monB = Math.round((baseTotals.monTotal * p.monthly[0]) / 100);
+  const monS = Math.round((baseTotals.monTotal * p.monthly[1]) / 100);
+  const monI = Math.max(0, baseTotals.monTotal - monB - monS);
+
+  if (next.bank[0]) {
+    next.bank[0].lump = lumpB;
+    next.bank[0].monthly = monB;
+  }
+  if (next.sec[0]) {
+    next.sec[0].lump = lumpS;
+    next.sec[0].monthly = monS;
+  }
+  if (next.ins[0]) {
+    next.ins[0].lump = lumpI;
+    next.ins[0].monthly = monI;
+  }
+  return next;
+}
+
 export default function PortfolioConsultingPage() {
   const [monthlyIncome, setMonthlyIncome] = useState<number>(500);
   const [assets, setAssets] = useState<PortfolioAssets>(() => cloneAssets(SAMPLE_ASSETS));
 
   const [activePreset, setActivePreset] = useState<PresetKey | null>("balance");
-  const [afterLump, setAfterLump] = useState<RatioSet>({ bank: 20, sec: 40, ins: 40 });
-  const [afterMonth, setAfterMonth] = useState<RatioSet>({ bank: 15, sec: 40, ins: 45 });
-
-  const [monthlyBudgetSynced, setMonthlyBudgetSynced] = useState<boolean>(true);
-  const [manualMonthlyBudget, setManualMonthlyBudget] = useState<number>(0);
+  const [afterAssets, setAfterAssets] = useState<PortfolioAssets>(() =>
+    buildPresetAssets(calcTotals(SAMPLE_ASSETS), "balance")
+  );
 
   const [toastMsg, setToastMsg] = useState<string>("");
   const toastTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -38,29 +87,10 @@ export default function PortfolioConsultingPage() {
     toastTimerRef.current = setTimeout(() => setToastMsg(""), 2400);
   };
 
-  // 현재 목돈·월납입 합계 계산
-  const totals = useMemo(() => {
-    const lumpB = assets.bank.reduce((a, x) => a + (Number(x.lump) || 0), 0);
-    const lumpS = assets.sec.reduce((a, x) => a + (Number(x.lump) || 0), 0);
-    const lumpI = assets.ins.reduce((a, x) => a + (Number(x.lump) || 0), 0);
+  // Before / After 합계
+  const totals = useMemo(() => calcTotals(assets), [assets]);
+  const afterTotals = useMemo(() => calcTotals(afterAssets), [afterAssets]);
 
-    const monB = assets.bank.reduce((a, x) => a + (Number(x.monthly) || 0), 0);
-    const monS = assets.sec.reduce((a, x) => a + (Number(x.monthly) || 0), 0);
-    const monI = assets.ins.reduce((a, x) => a + (Number(x.monthly) || 0), 0);
-
-    return {
-      lumpB,
-      lumpS,
-      lumpI,
-      lumpTotal: lumpB + lumpS + lumpI,
-      monB,
-      monS,
-      monI,
-      monTotal: monB + monS + monI,
-    };
-  }, [assets]);
-
-  const targetMonthlyBudget = monthlyBudgetSynced ? totals.monTotal : manualMonthlyBudget;
   const incomeRatioText =
     monthlyIncome > 0 ? ` (${Math.round((totals.monTotal / monthlyIncome) * 100)}%)` : "";
 
@@ -94,69 +124,73 @@ export default function PortfolioConsultingPage() {
     }));
   };
 
+  // STEP 03 핸들러 (상품별 금액 직접 입력)
+  const handleUpdateAfterItem = (
+    sector: SectorKey,
+    idx: number,
+    field: "name" | "lump" | "monthly",
+    value: string | number
+  ) => {
+    setActivePreset(null);
+    setAfterAssets((prev) => ({
+      ...prev,
+      [sector]: prev[sector].map((item, i) => (i === idx ? { ...item, [field]: value } : item)),
+    }));
+  };
+
+  const handleAddAfterItem = (sector: SectorKey) => {
+    setActivePreset(null);
+    setAfterAssets((prev) => ({
+      ...prev,
+      [sector]: [
+        ...prev[sector],
+        { id: `after_${sector}_${Date.now()}`, name: "제안 상품", lump: 0, monthly: 0, custom: true },
+      ],
+    }));
+  };
+
+  const handleRemoveAfterItem = (sector: SectorKey, idx: number) => {
+    setActivePreset(null);
+    setAfterAssets((prev) => ({
+      ...prev,
+      [sector]: prev[sector].filter((_, i) => i !== idx),
+    }));
+  };
+
+  const handleCopyFromCurrent = () => {
+    setActivePreset(null);
+    setAfterAssets(cloneAssets(assets));
+    showToast("STEP 01의 현재 자산 구성을 그대로 불러왔습니다.");
+  };
+
   // 헤더 액션
   const handleLoadSample = () => {
-    setAssets(cloneAssets(SAMPLE_ASSETS));
+    const sample = cloneAssets(SAMPLE_ASSETS);
+    setAssets(sample);
     setMonthlyIncome(500);
-    setMonthlyBudgetSynced(true);
+    setActivePreset("balance");
+    setAfterAssets(buildPresetAssets(calcTotals(sample), "balance"));
     showToast("월 소득 및 목돈·월 납입 예시 데이터를 불러왔습니다.");
   };
 
   const handleResetAll = () => {
     setAssets(cloneAssets(EMPTY_ASSETS));
+    setAfterAssets(cloneAssets(EMPTY_ASSETS));
     setMonthlyIncome(0);
-    setMonthlyBudgetSynced(true);
+    setActivePreset(null);
     showToast("월 소득 및 모든 자산 금액을 0원으로 초기화했습니다.");
   };
 
-  // STEP 02 & 03 프리셋/비율 핸들러
+  // STEP 02 & 03 프리셋 핸들러
   const handleApplyPreset = (key: PresetKey) => {
-    const p = PRESETS[key];
     setActivePreset(key);
-    setAfterLump({ bank: p.lump[0], sec: p.lump[1], ins: p.lump[2] });
-    setAfterMonth({ bank: p.monthly[0], sec: p.monthly[1], ins: p.monthly[2] });
+    setAfterAssets(buildPresetAssets(totals, key));
+    showToast(`${PRESETS[key].name} 기준으로 제안 금액을 자동 배분했습니다.`);
   };
 
   const handleApplyQuizPreset = (key: PresetKey) => {
-    handleApplyPreset(key);
-    document.getElementById("step03")?.scrollIntoView({ behavior: "smooth" });
-    showToast(`${PRESETS[key].name} 맞춤 목돈·월납입 포트폴리오가 적용되었습니다!`);
-  };
-
-  const handleChangeLumpRatio = (sector: SectorKey, val: number) => {
-    const clamped = Math.max(0, Math.min(100, val));
-    setActivePreset(null);
-    setAfterLump((prev) => ({ ...prev, [sector]: clamped }));
-  };
-
-  const handleChangeMonthRatio = (sector: SectorKey, val: number) => {
-    const clamped = Math.max(0, Math.min(100, val));
-    setActivePreset(null);
-    setAfterMonth((prev) => ({ ...prev, [sector]: clamped }));
-  };
-
-  const handleNormalizeLump = () => {
-    const sum = afterLump.bank + afterLump.sec + afterLump.ins;
-    if (sum <= 0) {
-      setAfterLump({ bank: 20, sec: 40, ins: 40 });
-    } else {
-      const nb = Math.round((afterLump.bank / sum) * 100);
-      const ns = Math.round((afterLump.sec / sum) * 100);
-      setAfterLump({ bank: nb, sec: ns, ins: Math.max(0, 100 - nb - ns) });
-    }
-    showToast("목돈 제안 비중 합계를 100%로 자동 맞춤했습니다.");
-  };
-
-  const handleNormalizeMonth = () => {
-    const sum = afterMonth.bank + afterMonth.sec + afterMonth.ins;
-    if (sum <= 0) {
-      setAfterMonth({ bank: 15, sec: 40, ins: 45 });
-    } else {
-      const nb = Math.round((afterMonth.bank / sum) * 100);
-      const ns = Math.round((afterMonth.sec / sum) * 100);
-      setAfterMonth({ bank: nb, sec: ns, ins: Math.max(0, 100 - nb - ns) });
-    }
-    showToast("월 납입 제안 비중 합계를 100%로 자동 맞춤했습니다.");
+    setActivePreset(key);
+    showToast(`추천 성향(${PRESETS[key].name})이 STEP 03에 선택되었습니다.`);
   };
 
   return (
@@ -259,24 +293,15 @@ export default function PortfolioConsultingPage() {
 
       {/* STEP 03 */}
       <Step3ProposalPlan
-        totals={totals}
+        beforeTotals={totals}
+        afterAssets={afterAssets}
+        afterTotals={afterTotals}
         activePreset={activePreset}
-        afterLump={afterLump}
-        afterMonth={afterMonth}
-        targetMonthlyBudget={targetMonthlyBudget}
         onApplyPreset={handleApplyPreset}
-        onChangeLumpRatio={handleChangeLumpRatio}
-        onChangeMonthRatio={handleChangeMonthRatio}
-        onNormalizeLump={handleNormalizeLump}
-        onNormalizeMonth={handleNormalizeMonth}
-        onChangeTargetMonthlyBudget={(val) => {
-          setMonthlyBudgetSynced(false);
-          setManualMonthlyBudget(val);
-        }}
-        onSyncMonthlyBudget={() => {
-          setMonthlyBudgetSynced(true);
-          showToast("제안 월 총액을 현재 월 납입 합계와 동기화했습니다.");
-        }}
+        onCopyFromCurrent={handleCopyFromCurrent}
+        onUpdateAfterItem={handleUpdateAfterItem}
+        onAddAfterItem={handleAddAfterItem}
+        onRemoveAfterItem={handleRemoveAfterItem}
       />
     </div>
   );

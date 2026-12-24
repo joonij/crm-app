@@ -65,7 +65,28 @@ export default function Step2EducationAndQuiz({ onApplyQuizPreset, onShowToast }
     }, [answeredCount, selectedOptions]);
   
     const handleSelectOption = (qIdx: number, optIdx: number) => {
-      setQuizAnswers((prev) => prev.map((v, i) => (i === qIdx ? optIdx : v)));
+      const nextAnswers = quizAnswers.map((v, i) => (i === qIdx ? optIdx : v));
+      setQuizAnswers(nextAnswers);
+  
+      // 4문항 모두 응답 시 성향 계산 후 STEP 03에 즉시 자동 반영
+      if (nextAnswers.every((v) => v !== null)) {
+        const counts: Record<PresetKey, number> = { balance: 0, stable: 0, growth: 0, retire: 0 };
+        nextAnswers.forEach((ansIdx, idx) => {
+          if (ansIdx !== null) {
+            counts[QUIZ_DATA[idx].opts[ansIdx].type] += 1;
+          }
+        });
+  
+        let best: PresetKey = "balance";
+        let maxVal = -1;
+        (Object.keys(counts) as PresetKey[]).forEach((k) => {
+          if (counts[k] > maxVal) {
+            maxVal = counts[k];
+            best = k;
+          }
+        });
+        onApplyQuizPreset(best);
+      }
     };
   
     const handleResetQuiz = () => {
@@ -218,10 +239,7 @@ export default function Step2EducationAndQuiz({ onApplyQuizPreset, onShowToast }
                 </div>
 
                 {/* 유명인 스타일 매칭 카드 */}
-                <div className="bg-amber-50/90 backdrop-blur-xs border border-amber-200 rounded-xl p-3.5 flex items-start gap-3">
-                  <div className="w-9 h-9 rounded-xl bg-amber-100 text-amber-700 flex items-center justify-center shrink-0">
-                    <Award className="w-5 h-5" />
-                  </div>
+                <div className="p-3.5 flex items-start gap-3">
                   <div className="min-w-0">
                     <div className="text-xs sm:text-sm font-black text-amber-900 flex flex-wrap items-center gap-1.5">
                       <span>닮은 유명인 스타일:</span>
@@ -250,17 +268,6 @@ export default function Step2EducationAndQuiz({ onApplyQuizPreset, onShowToast }
                 <p className="text-sm text-slate-700 font-medium leading-relaxed">
                   {matchedProfile.desc}
                 </p>
-              </div>
-
-              <div className="self-center">
-                <button
-                  type="button"
-                  onClick={() => onApplyQuizPreset(matchedKey)}
-                  className="cursor-pointer inline-flex items-center gap-1.5 bg-slate-900 hover:bg-slate-800 text-white font-extrabold text-sm px-5 py-3.5 rounded-xl shadow-md transition-colors shrink-0"
-                >
-                  <Sparkles className="w-4 h-4 text-amber-300" />
-                  이 성향으로 STEP 03 포트폴리오 자동 적용하기
-                </button>
               </div>
             </div>
           </div>
@@ -543,7 +550,7 @@ export default function Step2EducationAndQuiz({ onApplyQuizPreset, onShowToast }
             </div>
             <div className="flex items-center justify-between bg-white border border-emerald-200 rounded-xl px-3.5 py-2.5 text-sm">
               <span className="text-slate-600">발생 수익</span>
-              <strong className="text-slate-800">1,000만 원</strong>
+              <strong className="text-slate-800">5,000만 원</strong>
             </div>
             <div className="flex items-center justify-between bg-white border border-emerald-200 rounded-xl px-3.5 py-2.5 text-sm">
               <span className="text-slate-600">이자소득세 (0%)</span>
@@ -551,7 +558,7 @@ export default function Step2EducationAndQuiz({ onApplyQuizPreset, onShowToast }
             </div>
             <div className="flex items-center justify-between bg-emerald-100 border border-emerald-300 rounded-xl px-3.5 py-2.5 text-sm">
               <strong className="text-emerald-800">실수령액</strong>
-              <strong className="text-lg text-emerald-700">1,000만 원 그대로!</strong>
+              <strong className="text-lg text-emerald-700">5,000만 원 그대로!</strong>
             </div>
           </div>
         </div>
